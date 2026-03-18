@@ -1,28 +1,76 @@
-# Day 2 — Engine Rebuild
+# Day 2 (Thu) — Backend: Effects CRUD + Widget: First React Hook
 
-## Instructions
+## LEARN (1 hour)
 
-### 1. `my-toggle-step.ts`
-Write the `toggleStep(channelIndex, stepIndex)` function:
-- Must read from `pendingChannelsRef` (why?)
-- Must do optimistic update (3 writes: ref, ref, setState)
-- Must trigger sound preview when placing a step
-- Must call `patPut()` for persistence
+### Required Knowledge
+- React `useState` — holds data, triggers re-renders when updated
+- React `useEffect` — runs side effects (like fetching data) on mount
+- `async/await` + `fetch()` — making HTTP requests from the browser
+- Custom hooks — reusable functions that start with `use` and call other hooks
+- Fallback pattern — try API, keep defaults if it fails (graceful degradation)
 
-### 2. `my-update-pattern.ts`
-Write `updateCurrentPattern(updater)`:
-- Takes an updater function `(pattern) => pattern`
-- Uses refs to avoid stale closures (which refs?)
-- Applies optimistic update before storage write
+### Free Resources (read in this order)
+1. **React useState** (15 min):
+   https://react.dev/reference/react/useState
+   → Read "Usage" section. Focus on: initial value, setter function, re-render trigger.
 
-### 3. `my-scheduler.ts`
-Write the scheduler tick function skeleton:
-- What is `nextStepTime`? How does it advance?
-- How do you calculate step duration from BPM? (`60 / bpm / 4`)
-- Where does swing apply? (even-numbered steps)
-- How do you schedule a note at a precise Web Audio time?
+2. **React useEffect** (20 min):
+   https://react.dev/reference/react/useEffect
+   → Read "Usage" section. Focus on: "Fetching data with Effects" example. Note the cleanup function.
 
-## Key concepts to explain (write answers in the file)
-- Why `useRef` instead of `useState` for `channelsRef`, `bpmRef`?
-- What is a "stale closure" and when does it happen?
-- Why 25ms tick interval specifically? Why not 10ms or 100ms?
+3. **MDN fetch() API** (10 min):
+   https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch
+   → Read: "Making a request", "Checking response status", "Reading JSON body"
+
+4. **Study ExportDialog.tsx fetch pattern** (15 min):
+   Open `widget.../src/components/ExportDialog.tsx`. Find the fetch() calls.
+   Notice: useState for loading/error, useEffect to fetch, try/catch for errors.
+   Your hooks will copy this EXACT pattern.
+
+---
+
+## CODE (1 hour)
+
+### Backend (30 min) — File: `Backend-API-Sandbox/server.js`
+
+Add 3 more endpoints:
+
+1. **GET /api/effects** — query all effect_presets, parse params JSON, return array
+2. **GET /api/effects/:type** — query by type (e.g., "reverb"), return filtered presets
+3. **POST /api/effects** — validate { name, type, params }, INSERT, return 201
+
+Test:
+```bash
+curl http://localhost:3000/api/effects
+curl http://localhost:3000/api/effects/reverb
+curl -X POST http://localhost:3000/api/effects \
+  -H "Content-Type: application/json" \
+  -d '{"name":"big_hall","type":"reverb","params":{"decay":4.0,"mix":0.6}}'
+```
+
+Push to Render.
+
+### Widget (30 min) — New Files + PianoRoll
+
+1. **Create `src/hooks/useScales.ts`** — write yourself:
+   - `useState<Record<string, number[]>>(SCALES)` — SCALES from constants.ts as initial/fallback
+   - `useEffect(() => { fetch /api/scales → transform to Record → setScales }, [])`
+   - On error: silently keep fallback (widget never breaks)
+   - Return: `{ scales, loading, error }`
+
+2. **Create `src/hooks/useConfig.ts`** — write yourself:
+   - `useState` with hardcoded defaults for channels, toneMap, noteFreq, playlistTracks, effectDefaults
+   - `useEffect(() => { fetch /api/config → setConfig }, [])`
+   - On error: keep defaults
+   - Return: `{ channels, toneMap, noteFreq, allNotes, playlistTracks, effectDefaults, loading, error }`
+
+3. **Modify `PianoRoll.tsx`** (3 lines only):
+   - Remove `SCALES` from the constants import (line 7)
+   - Add: `import { useScales } from '../hooks/useScales'`
+   - Inside component: `const { scales } = useScales()`
+   - Line 142: `SCALES[scaleName]` → `scales[scaleName]`
+   - Line 515: `Object.keys(SCALES)` → `Object.keys(scales)`
+
+### Deliverable
+- All 7 backend endpoints on Render
+- PianoRoll fetches scales from API with fallback
